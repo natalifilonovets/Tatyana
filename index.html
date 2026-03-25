@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Present Perfect Catch Game</title>
+
+<style>
+body{
+ margin:0;
+ overflow:hidden;
+ font-family:'Comic Sans MS','Chalkboard SE',sans-serif;
+ background:url('https://i.postimg.cc/W3TxBkmY/298e3288817435b75e58e848ecac45eb.jpg');
+ background-size:cover;
+ background-position:center;
+}
+
+#ui{
+ position:absolute;
+ top:20px;
+ left:20px;
+ background:rgba(255,255,255,.9);
+ padding:12px 18px;
+ border-radius:14px;
+ font-weight:bold;
+}
+
+canvas{display:block}
+
+.modal{
+ display:none;
+ position:absolute;
+ top:50%;
+ left:50%;
+ transform:translate(-50%,-50%);
+ background:#fff;
+ padding:25px;
+ border-radius:18px;
+ text-align:center;
+ width:90%;
+ max-width:420px;
+}
+
+.win{
+ display:none;
+ position:absolute;
+ inset:0;
+ justify-content:center;
+ align-items:center;
+ font-size:60px;
+ font-weight:bold;
+ background:rgba(255,255,255,0.9);
+}
+
+.btn{
+ margin-top:10px;
+ padding:12px;
+ font-size:16px;
+ width:100%;
+ border:none;
+ border-radius:10px;
+ cursor:pointer;
+ background:linear-gradient(135deg,#667eea,#764ba2);
+ color:white;
+}
+
+.feedback{margin-top:10px;font-weight:bold;height:20px}
+.correct{color:green}
+.wrong{color:red}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+Fish: <span id="score">0</span> / 15 |
+Lives: <span id="lives">5</span>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="quiz" class="modal">
+<h2 id="question"></h2>
+<button class="btn" id="a"></button>
+<button class="btn" id="b"></button>
+<div id="feedback" class="feedback"></div>
+</div>
+
+<div id="win" class="win">🎉 YOU WIN 🎉</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+ canvas.width = window.innerWidth;
+ canvas.height = window.innerHeight;
+ player.y = canvas.height - 160;
+}
+window.addEventListener("resize",resize);
+
+/* PLAYER */
+const playerImg = new Image();
+playerImg.src = "https://i.postimg.cc/2ywHncPD/2.png";
+
+let player = {x:200,y:0,w:140,h:140};
+
+/* FISH */
+const itemImg = new Image();
+itemImg.src = "https://i.postimg.cc/xjyFr8cj/3.png";
+
+let items = [];
+let particles = [];
+
+let score = 0;
+let lives = 5;
+let quizActive = false;
+let frame = 0;
+
+/* QUESTIONS */
+const allQuestions = [
+{q:"He has ___ his phone.",a:"lost",b:"losed",c:"A"},
+{q:"She has ___ the window.",a:"broken",b:"breaked",c:"A"},
+{q:"I have ___ this film.",a:"seen",b:"saw",c:"A"},
+{q:"They have ___ dinner.",a:"eaten",b:"eated",c:"A"},
+{q:"We have ___ home.",a:"come",b:"comed",c:"A"},
+{q:"She has ___ a letter.",a:"written",b:"writed",c:"A"},
+{q:"He has ___ to school.",a:"gone",b:"goed",c:"A"},
+{q:"I have ___ my keys.",a:"found",b:"finded",c:"A"},
+{q:"They have ___ the game.",a:"won",b:"winned",c:"A"},
+{q:"She has ___ the book.",a:"read",b:"readed",c:"A"},
+{q:"We have ___ a song.",a:"sung",b:"singed",c:"A"},
+{q:"He has ___ the door.",a:"opened",b:"openned",c:"A"},
+{q:"I have ___ my homework.",a:"done",b:"doed",c:"A"},
+{q:"They have ___ here.",a:"been",b:"beed",c:"A"},
+{q:"She has ___ coffee.",a:"drunk",b:"drinked",c:"A"},
+{q:"He has ___ a car.",a:"bought",b:"buyed",c:"A"},
+{q:"We have ___ a movie.",a:"watched",b:"watcht",c:"A"},
+{q:"They have ___ a house.",a:"built",b:"builded",c:"A"}
+];
+
+/* УБИРАЕМ ПОВТОРЫ */
+let questionPool = [...allQuestions].sort(() => Math.random() - 0.5);
+
+function getQuestion(){
+ return questionPool.pop();
+}
+
+/* SPAWN */
+function spawn(){
+ items.push({
+  x:Math.random()*canvas.width,
+  y:-60,
+  speed:2+Math.random()*2,
+  offset:Math.random()*Math.PI
+ });
+}
+
+/* UPDATE */
+function update(){
+ player.x += (mouseX - player.x) * 0.2;
+
+ items.forEach(i=>{
+  i.y += i.speed;
+  i.x += Math.sin(i.y*0.03 + i.offset)*2;
+ });
+
+ for(let i=items.length-1;i>=0;i--){
+  let it = items[i];
+
+  if(
+   it.y+50 > player.y &&
+   it.x < player.x+player.w &&
+   it.x+50 > player.x
+  ){
+   items.splice(i,1);
+   triggerQuiz();
+  }
+
+  if(it.y>canvas.height) items.splice(i,1);
+ }
+}
+
+/* DRAW */
+function draw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+
+ items.forEach(i=>{
+  ctx.save();
+  ctx.translate(i.x+25,i.y+25);
+  ctx.rotate(Math.sin(i.y*0.05)*0.5);
+  ctx.drawImage(itemImg,-25,-25,50,50);
+  ctx.restore();
+ });
+
+ ctx.drawImage(playerImg,player.x,player.y,player.w,player.h);
+}
+
+/* LOOP */
+function loop(){
+ if(!quizActive){
+  update();
+ }
+ draw();
+ updateParticles();
+
+ frame++;
+ if(frame%90===0 && !quizActive) spawn();
+
+ requestAnimationFrame(loop);
+}
+
+/* QUIZ */
+function triggerQuiz(){
+ if(score >= 15){
+  document.getElementById("win").style.display="flex";
+  return;
+ }
+
+ if(questionPool.length === 0){
+  document.getElementById("win").style.display="flex";
+  return;
+ }
+
+ quizActive = true;
+ const q = getQuestion();
+
+ document.getElementById("question").textContent=q.q;
+ document.getElementById("a").textContent=q.a;
+ document.getElementById("b").textContent=q.b;
+ document.getElementById("feedback").textContent="";
+
+ document.getElementById("quiz").style.display="block";
+
+ document.getElementById("a").onclick=()=>answer("A",q);
+ document.getElementById("b").onclick=()=>answer("B",q);
+}
+
+function answer(choice,q){
+ const fb = document.getElementById("feedback");
+
+ if(choice===q.c){
+  score++;
+  fb.textContent="Correct!";
+  fb.className="feedback correct";
+  confetti();
+ }else{
+  lives--;
+  fb.textContent="Wrong!";
+  fb.className="feedback wrong";
+ }
+
+ document.getElementById("score").textContent=score;
+ document.getElementById("lives").textContent=lives;
+
+ if(score >= 15){
+  setTimeout(()=>{
+   document.getElementById("quiz").style.display="none";
+   document.getElementById("win").style.display="flex";
+  },800);
+  return;
+ }
+
+ setTimeout(()=>{
+  document.getElementById("quiz").style.display="none";
+  quizActive=false;
+ },800);
+}
+
+/* CONFETTI */
+function confetti(){
+ for(let i=0;i<50;i++){
+  particles.push({
+   x:Math.random()*canvas.width,
+   y:-10,
+   vx:(Math.random()-0.5)*4,
+   vy:2+Math.random()*3,
+   life:80
+  });
+ }
+}
+
+function updateParticles(){
+ particles.forEach(p=>{
+  p.x+=p.vx;
+  p.y+=p.vy;
+  p.life--;
+  ctx.fillRect(p.x,p.y,5,5);
+ });
+ particles = particles.filter(p=>p.life>0);
+}
+
+/* CONTROL */
+let mouseX = 200;
+document.addEventListener("mousemove",e=> mouseX = e.clientX);
+
+/* START */
+resize();
+loop();
+</script>
+
+</body>
+</html>
